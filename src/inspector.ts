@@ -24,11 +24,11 @@ function render() {
   }
   const head = h('section');
   const top = h('div', 'head');
-  const del = h('button', 'link', 'delete');
+  const del = h('button', 'btn', 'delete');
   del.onclick = () => removeObject(obj.id);
   top.append(h('h2', '', `object ${obj.id}`), del);
   sentences = h('div');
-  const add = h('button', 'link', '+ behaviour');
+  const add = h('button', 'btn', '+ behaviour');
   add.onclick = () => { obj.behaviours.push(newBehaviour()); emit('structure'); };
   head.append(top, sentences, add);
   root.append(head);
