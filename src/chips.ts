@@ -45,6 +45,7 @@ export interface Acc { dx: number; dy: number; dw: number; dh: number; rot: numb
 export interface ChipDef {
   category: Category;
   label: string;
+  hint: string; // one-line feed-forward shown on hover
   settings: Record<string, SettingSchema>;
   summary?(s: Settings): string; // short text on the chip, e.g. "resize x +80"
   trigger?(ev: TrigEvent, st: Record<string, any>, s: Settings, api: TrigApi): void;
@@ -69,7 +70,7 @@ const dist = (a: Pt, b: Pt) => Math.hypot(a.x - b.x, a.y - b.y);
 export const chips: Record<string, ChipDef> = {
   // ── triggers ─────────────────────────────────────────────
   hover: {
-    category: 'trigger', label: 'hover',
+    category: 'trigger', label: 'hover', hint: "starts when the pointer enters, ends when it leaves. reach widens the zone.",
     settings: { reach: n(0, 0, 300, 5, 'px') },
     summary: (s) => (num(s, 'reach') ? `hover +${num(s, 'reach')}` : 'hover'),
     trigger(ev, _st, s, api) {
@@ -79,14 +80,14 @@ export const chips: Record<string, ChipDef> = {
     },
   },
   press: {
-    category: 'trigger', label: 'press', settings: {},
+    category: 'trigger', label: 'press', hint: "starts on pointer down, ends on release.", settings: {},
     trigger(ev, _st, _s, api) {
       if (ev.type === 'down' && ev.hit(0)) api.start();
       else if ((ev.type === 'up' || ev.type === 'cancel') && api.active) api.end();
     },
   },
   click: {
-    category: 'trigger', label: 'click', settings: {},
+    category: 'trigger', label: 'click', hint: "fires once on press and release without moving.", settings: {},
     trigger(ev, st, _s, api) {
       if (ev.type === 'down') st.d = ev.hit(0) ? ev.pt : null;
       else if (ev.type === 'up' && st.d && ev.hit(0) && dist(st.d, ev.pt) < 6) { api.start(); api.end(); }
@@ -94,7 +95,7 @@ export const chips: Record<string, ChipDef> = {
     },
   },
   longpress: {
-    category: 'trigger', label: 'long press',
+    category: 'trigger', label: 'long press', hint: "starts after holding still for the duration.",
     settings: { duration: n(500, 150, 2000, 50, 'ms') },
     summary: (s) => `long press ${num(s, 'duration')}ms`,
     trigger(ev, st, s, api) {
@@ -107,7 +108,7 @@ export const chips: Record<string, ChipDef> = {
     },
   },
   drag: {
-    category: 'trigger', label: 'drag', settings: {},
+    category: 'trigger', label: 'drag', hint: "starts once the pressed pointer moves.", settings: {},
     trigger(ev, st, _s, api) {
       if (ev.type === 'down') st.d = ev.hit(0) ? ev.pt : null;
       else if (ev.type === 'move' && st.d && !api.active && dist(st.d, ev.pt) > 3) api.start(st.d);
@@ -119,7 +120,7 @@ export const chips: Record<string, ChipDef> = {
 
   // ── drives: each one only produces progress 0..1 ─────────
   play: {
-    category: 'drive', label: 'play',
+    category: 'drive', label: 'play', hint: "runs 0→1 by itself over the feel duration.",
     settings: { end: e(['return', 'stay']) },
     summary: (s) => (str(s, 'end') === 'return' ? 'play ↺' : 'play'),
     drive: {
@@ -127,11 +128,11 @@ export const chips: Record<string, ChipDef> = {
     },
   },
   hold: {
-    category: 'drive', label: 'hold', settings: {},
+    category: 'drive', label: 'hold', hint: "goes to 1 while the trigger lasts, reverses after.", settings: {},
     drive: { start(c) { c.animateTo(1, { delay: true }); }, end(c) { c.release(); } },
   },
   pull: {
-    category: 'drive', label: 'pull',
+    category: 'drive', label: 'pull', hint: "progress follows the pointer 1:1 along an axis.",
     settings: { axis: e(['x', '-x', 'y', '-y']), distance: n(200, 20, 600, 5, 'px') },
     summary: (s) => `pull ${str(s, 'axis')}`,
     drive: {
@@ -153,7 +154,7 @@ export const chips: Record<string, ChipDef> = {
     },
   },
   map: {
-    category: 'drive', label: 'map',
+    category: 'drive', label: 'map', hint: "progress follows distance or angle from the centre.",
     settings: { input: e(['distance', 'angle']), radius: n(150, 20, 600, 5, 'px') },
     summary: (s) => `map ${str(s, 'input')}`,
     drive: { start: mapInput, move: mapInput,
@@ -161,7 +162,7 @@ export const chips: Record<string, ChipDef> = {
     },
   },
   step: {
-    category: 'drive', label: 'step',
+    category: 'drive', label: 'step', hint: "each trigger moves to the next step, then cycles.",
     settings: { steps: n(2, 2, 8) },
     summary: (s) => `step ${num(s, 'steps')}`,
     drive: {
@@ -175,7 +176,7 @@ export const chips: Record<string, ChipDef> = {
 
   // ── effects: read progress, write to the accumulator ─────
   resize: {
-    category: 'effect', label: 'resize',
+    category: 'effect', label: 'resize', hint: "grows width / height by amount, from an anchor side.",
     settings: {
       axis: e(['x', 'y', 'both']),
       anchorX: e(['left', 'center', 'right']),
@@ -191,25 +192,25 @@ export const chips: Record<string, ChipDef> = {
     },
   },
   move: {
-    category: 'effect', label: 'move',
+    category: 'effect', label: 'move', hint: "shifts the object by dx, dy.",
     settings: { dx: n(100, -600, 600, 5, 'px'), dy: n(0, -600, 600, 5, 'px') },
     summary: (s) => `move ${num(s, 'dx')},${num(s, 'dy')}`,
     apply(p, s, acc) { acc.dx += num(s, 'dx') * p; acc.dy += num(s, 'dy') * p; },
   },
   rotate: {
-    category: 'effect', label: 'rotate',
+    category: 'effect', label: 'rotate', hint: "turns the object by degrees.",
     settings: { degrees: n(45, -360, 360, 5, '°') },
     summary: (s) => `rotate ${num(s, 'degrees')}°`,
     apply(p, s, acc) { acc.rot += num(s, 'degrees') * p; },
   },
   fade: {
-    category: 'effect', label: 'fade',
+    category: 'effect', label: 'fade', hint: "changes opacity from → to.",
     settings: { from: n(1, 0, 1, 0.05), to: n(0.2, 0, 1, 0.05) },
     summary: (s) => `fade ${num(s, 'from')}→${num(s, 'to')}`,
     apply(p, s, acc) { acc.opacity *= num(s, 'from') + (num(s, 'to') - num(s, 'from')) * p; },
   },
   color: {
-    category: 'effect', label: 'color',
+    category: 'effect', label: 'color', hint: "outline / fill goes from white to orange.",
     settings: { target: e(['both', 'outline', 'fill']) },
     apply(p, s, acc) {
       const t = str(s, 'target');
@@ -219,23 +220,23 @@ export const chips: Record<string, ChipDef> = {
   },
 
   // ── releases: what happens when the trigger ends ─────────
-  snapback: { category: 'release', label: 'snap back', settings: {}, release(c) { c.animateTo(0); } },
-  stay: { category: 'release', label: 'stay', settings: {}, release(c) { c.rt.mode = 'idle'; c.rt.v = 0; } },
+  snapback: { category: 'release', label: 'snap back', hint: "returns to 0 when the trigger ends.", settings: {}, release(c) { c.animateTo(0); } },
+  stay: { category: 'release', label: 'stay', hint: "freezes where it is when the trigger ends.", settings: {}, release(c) { c.rt.mode = 'idle'; c.rt.v = 0; } },
   nearest: {
-    category: 'release', label: 'snap to nearest',
+    category: 'release', label: 'snap to nearest', hint: "finishes past the threshold, otherwise returns.",
     settings: { threshold: n(0.5, 0.05, 0.95, 0.05) },
     summary: (s) => `nearest @${num(s, 'threshold')}`,
     release(c) { c.animateTo(c.rt.p >= num(c.s, 'threshold') ? 1 : 0); },
   },
   fling: {
-    category: 'release', label: 'fling',
+    category: 'release', label: 'fling', hint: "keeps the release speed, then springs to the nearest end.",
     settings: { friction: n(4, 0.5, 20, 0.5) },
     release(c) { c.fling(num(c.s, 'friction')); },
   },
 
   // ── feel ─────────────────────────────────────────────────
   feel: {
-    category: 'feel', label: 'feel',
+    category: 'feel', label: 'feel', hint: "timing for every animation: duration, easing or spring, delay.",
     settings: {
       duration: n(300, 50, 2000, 10, 'ms'),
       easing: e(['settle', 'linear', 'ease-out', 'spring']),
@@ -248,13 +249,13 @@ export const chips: Record<string, ChipDef> = {
 
   // ── rules ────────────────────────────────────────────────
   clamp: {
-    category: 'rule', label: 'clamp',
+    category: 'rule', label: 'clamp', hint: "keeps progress between min and max.",
     settings: { min: n(0, -1, 1, 0.05), max: n(1, 0, 2, 0.05) },
     summary: (s) => `clamp ${num(s, 'min')}–${num(s, 'max')}`,
     filter: (p, s) => Math.min(num(s, 'max'), Math.max(num(s, 'min'), p)),
   },
   axislock: {
-    category: 'rule', label: 'axis lock',
+    category: 'rule', label: 'axis lock', hint: "pull only engages if the gesture's main direction matches its axis.",
     settings: { slop: n(6, 2, 30, 1, 'px') }, // read by the pull drive
   },
   // FUTURE: condition chips (category 'rule' or a new 'condition'), e.g. angle range {from, to}

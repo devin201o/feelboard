@@ -2,6 +2,7 @@
 import type { ChipInstance, Obj } from './model';
 import { chipText, chips } from './chips';
 import { startDrag } from './drag';
+import { hint } from './hint';
 import { slider } from './knob';
 import { emit, findObj, newBehaviour, onChange, removeChip, removeObject, select, state } from './scene';
 import { ghostRelease, h } from './stage';
@@ -66,6 +67,7 @@ function renderSentences() {
 function chipEl(obj: Obj, c: ChipInstance) {
   const el = h('span', 'chip', chipText(c));
   el.classList.toggle('sel', state.selectedChip === c.id);
+  hint(el, chips[c.type].label, chips[c.type].hint, 'left');
   el.onpointerdown = (e) => startDrag(e, el, {
     click: () => select(obj.id, c.id),
     drop(cx, cy) {

@@ -1,6 +1,7 @@
 // Left rail: objects and chips, grouped by category. Drag them onto the stage.
 import { categories, chips } from './chips';
 import { startDrag } from './drag';
+import { hint } from './hint';
 import { addChip, addObject, findObj, select, state } from './scene';
 import { h, objAt, pulse, setDropping, stageContains, toStage } from './stage';
 
@@ -16,6 +17,7 @@ export function mountTray(root: HTMLElement) {
   };
 
   const square = h('span', 'chip square-chip', 'square');
+  hint(square, 'object', 'drop on the stage to add a square.', 'right');
   square.onpointerdown = (e) => startDrag(e, square, {
     drop(cx, cy) {
       if (!stageContains(cx, cy)) return false;
@@ -31,7 +33,7 @@ export function mountTray(root: HTMLElement) {
   for (const cat of categories) {
     section(names[cat], Object.entries(chips).filter(([, d]) => d.category === cat).map(([type, d]) => {
       const el = h('span', 'chip', d.label);
-      el.title = `drag onto an object: ${cat}`;
+      hint(el, `${cat} · drag onto an object`, d.hint, 'right');
       el.onpointerdown = (e) => startDrag(e, el, {
         move: (cx, cy) => setDropping(true, objAt(cx, cy)?.id ?? null),
         drop(cx, cy) {

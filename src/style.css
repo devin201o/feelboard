@@ -264,3 +264,22 @@ h2 {
   .knob circle + circle { fill: none; stroke: var(--hot); transition: stroke-dasharray var(--fast); }
   &:focus-visible .knob circle:first-child { stroke: var(--hot); }
 }
+
+/* ── feed-forward hint ─────────────────── */
+.hint {
+  position: fixed;
+  z-index: 20;
+  max-width: 220px;
+  padding: 6px 8px;
+  border: var(--hair) solid var(--ink-4);
+  background: var(--bg);
+  color: var(--ink-2);
+  font-size: var(--fs-s);
+  line-height: 16px;
+  pointer-events: none;
+  opacity: 0;
+  transform: translate(-4px, -50%);
+  transition: opacity var(--fast), transform var(--fast) var(--ease);
+  b { display: block; margin-bottom: 2px; font-weight: inherit; color: var(--ink-3); font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: 0.06em; }
+}
+.hint.on { opacity: 1; transform: translate(0, -50%); }
