@@ -156,7 +156,7 @@ function paint(obj: Obj, f: Frame) {
     s.backgroundColor = a.fill ? `rgb(255 90 31 / ${0.38 * a.fill})` : '';
     v.rig.style.transform = `translate(${x}px, ${y + hh + 8}px)`;
   }
-  const txt = f.readout;
+  const txt = f.progress == null ? '' : `progress ${f.progress.toFixed(2)}`;
   if (v.readout.textContent !== txt) v.readout.textContent = txt;
   v.readout.classList.toggle('live', f.active.size > 0);
   for (const row of v.rows.children as HTMLCollectionOf<HTMLElement>) row.classList.toggle('live', f.active.has(row.dataset.b!));

@@ -5,7 +5,7 @@ import { chips, num, type Acc, type Ctx, type Pt, type Runtime, type Settings } 
 import { easings, springStep } from './spring';
 import { state } from './scene';
 
-export interface Frame { acc: Acc; readout: string; active: Set<string> }
+export interface Frame { acc: Acc; progress: number | null; active: Set<string> }
 type Paint = (obj: Obj, f: Frame) => void;
 
 const rts = new Map<string, Runtime>();
@@ -20,14 +20,14 @@ const feelOf = (b: Behaviour) => b.feel?.settings ?? FEEL;
 function rtOf(b: Behaviour): Runtime {
   let rt = rts.get(b.id);
   if (!rt) {
-    rt = { p: 0, v: 0, mode: 'idle', from: 0, to: 0, t0: 0, dur: 0, then: null, friction: 4, active: false, samples: [], ch: {}, trig: {}, drv: {} };
+    rt = { p: 0, v: 0, mode: 'idle', from: 0, to: 0, t0: 0, dur: 0, then: null, friction: 4, active: false, samples: [], trig: {}, drv: {} };
     rts.set(b.id, rt);
   }
   // Swapping a trigger or drive chip resets its scratch state and eases home.
   const s = seen.get(b.id), now = { trig: b.trigger?.id, drive: b.drive?.id };
   if (s && (s.trig !== now.trig || s.drive !== now.drive)) {
     clearTimeout(rt.trig.t);
-    rt.trig = {}; rt.drv = {}; rt.ch = {}; rt.active = false; rt.then = null;
+    rt.trig = {}; rt.drv = {}; rt.active = false; rt.then = null;
     animateTo(rt, b, 0);
   }
   seen.set(b.id, now);
@@ -69,7 +69,6 @@ function ctx(obj: Obj, b: Behaviour, rt: Runtime, s: Settings, pt: Pt): Ctx {
       chips[r.type].release!(ctx(obj, b, rt, r.settings, pt));
     },
     fling(friction) { rt.mode = 'fling'; rt.friction = friction; },
-    channel(name, v) { rt.ch[name] = v; },
   };
   return c;
 }
@@ -140,17 +139,7 @@ function tick(rt: Runtime, b: Behaviour, now: number, dt: number) {
   for (const r of b.rules) {
     const filter = chips[r.type].filter;
     if (filter) { const p = filter(rt.p, r.settings); if (p !== rt.p) { rt.p = p; rt.v = 0; } }
-    chips[r.type].channels?.(rt.ch, r.settings);
   }
-}
-
-const channelValue = (rt: Runtime, ch: unknown) => (ch && ch !== 'progress' ? rt.ch[String(ch)] ?? 0 : rt.p);
-
-function readout(rt: Runtime) {
-  let t = `progress ${rt.p.toFixed(2)}`;
-  if (rt.ch.angle != null) t += ` · angle ${rt.ch.angle.toFixed(2)}`;
-  if (rt.ch.sliceIndex != null) t += ` · slice ${rt.ch.sliceIndex}`;
-  return t;
 }
 
 function done(rt: Runtime, b: Behaviour) {
@@ -172,10 +161,10 @@ export function start(paint: Paint) {
         const rt = rtOf(b);
         tick(rt, b, now, dt);
         if (rt.active || rt.mode !== 'idle') active.add(b.id);
-        for (const e of b.effects) chips[e.type].apply!(channelValue(rt, e.settings.channel), e.settings, acc);
+        for (const e of b.effects) chips[e.type].apply!(rt.p, e.settings, acc);
       }
       const shown = obj.behaviours.find((b) => b.id === lastActive.get(obj.id)) ?? obj.behaviours.find((b) => b.drive);
-      const f: Frame = { acc, readout: shown ? readout(rtOf(shown)) : '', active };
+      const f: Frame = { acc, progress: shown ? rtOf(shown).p : null, active };
       frames.set(obj.id, f);
       paint(obj, f);
     }

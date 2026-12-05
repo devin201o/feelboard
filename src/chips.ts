@@ -19,7 +19,6 @@ export interface Runtime {
   friction: number;
   active: boolean; // trigger currently held
   samples: [number, number][]; // recent (time, p) for release velocity
-  ch: Record<string, number>; // extra channels a drive emits besides progress (angle, slice…)
   trig: Record<string, any>; // trigger scratch state
   drv: Record<string, any>; // drive scratch state
 }
@@ -33,7 +32,6 @@ export interface Ctx {
   rule(type: string): Settings | undefined;
   animateTo(target: number, opts?: { delay?: boolean; then?: number | null }): void;
   set(p: number): void; // progress follows input directly
-  channel(name: string, v: number): void; // publish another value (e.g. angle) next to progress
   release(): void; // run the behaviour's release chip
   fling(friction: number): void;
 }
@@ -55,7 +53,6 @@ export interface ChipDef {
   release?(c: Ctx): void;
   apply?(p: number, s: Settings, acc: Acc): void;
   filter?(p: number, s: Settings): number;
-  channels?(ch: Record<string, number>, s: Settings): void; // rules that derive channels
 }
 
 export const num = (s: Settings, k: string) => Number(s[k]);
@@ -177,27 +174,6 @@ export const chips: Record<string, ChipDef> = {
     },
   },
 
-  gesture: {
-    category: 'drive', label: 'gesture', hint: "anchors at the press point. progress = distance out, angle = direction.",
-    settings: { arc: e(['half', 'full']), radius: n(150, 30, 400, 5, 'px') },
-    summary: (s) => `gesture ${str(s, 'arc')}`,
-    drive: {
-      start(c) { c.rt.drv.a = c.pt; c.set(0); },
-      move(c) {
-        const dx = c.pt.x - c.rt.drv.a.x, dy = c.pt.y - c.rt.drv.a.y, d = Math.hypot(dx, dy);
-        c.set(Math.min(1, d / num(c.s, 'radius')));
-        const dz = c.rule('deadzone');
-        if (dz && d < num(dz, 'px')) return; // ignore jitter near the anchor
-        let a = Math.atan2(dy, dx); // -π..π, y down
-        if (str(c.s, 'arc') === 'half') {
-          if (a < 0) a = dx >= 0 ? 0 : Math.PI; // clamp to the lower half
-          c.channel('angle', (Math.PI - a) / Math.PI); // 0 = left … 1 = right
-        } else c.channel('angle', (a / (2 * Math.PI) + 1) % 1); // 0 = east, clockwise
-      },
-      end(c) { c.release(); },
-    },
-  },
-
   // ── effects: read progress, write to the accumulator ─────
   resize: {
     category: 'effect', label: 'resize', hint: "grows width / height by amount, from an anchor side.",
@@ -278,22 +254,6 @@ export const chips: Record<string, ChipDef> = {
     summary: (s) => `clamp ${num(s, 'min')}–${num(s, 'max')}`,
     filter: (p, s) => Math.min(num(s, 'max'), Math.max(num(s, 'min'), p)),
   },
-  quantize: {
-    category: 'rule', label: 'quantize', hint: "splits angle into n slices; effects can read the slice.",
-    settings: { slices: n(4, 2, 12) },
-    summary: (s) => `quantize ${num(s, 'slices')}`,
-    channels(ch, s) {
-      if (ch.angle == null) return;
-      const k = num(s, 'slices');
-      ch.sliceIndex = Math.min(k - 1, Math.floor(ch.angle * k));
-      ch.slice = ch.sliceIndex / (k - 1);
-    },
-  },
-  deadzone: {
-    category: 'rule', label: 'dead zone', hint: "near the anchor, direction is ignored. read by gesture.",
-    settings: { px: n(12, 0, 60, 1, 'px') },
-    summary: (s) => `dead zone ${num(s, 'px')}`,
-  },
   axislock: {
     category: 'rule', label: 'axis lock', hint: "pull only engages if the gesture's main direction matches its axis.",
     settings: { slop: n(6, 2, 30, 1, 'px') }, // read by the pull drive
@@ -302,16 +262,9 @@ export const chips: Record<string, ChipDef> = {
   //   checked against the gesture before trigger start; would add a `gate?(ev, s)` hook.
 };
 
-// Every effect can read progress or another channel the drive / rules publish.
-for (const d of Object.values(chips)) if (d.category === 'effect') d.settings.channel = e(['progress', 'angle', 'slice']);
-
 export const categories: Category[] = ['trigger', 'drive', 'effect', 'release', 'feel', 'rule'];
 
 export const defaultsOf = (type: string): Settings =>
   Object.fromEntries(Object.entries(chips[type].settings).map(([k, sch]) => [k, sch.default]));
 
-export const chipText = (c: ChipInstance) => {
-  const t = chips[c.type].summary?.(c.settings) ?? chips[c.type].label;
-  const ch = c.settings.channel;
-  return ch && ch !== 'progress' ? `${t} @${ch}` : t;
-};
+export const chipText = (c: ChipInstance) => chips[c.type].summary?.(c.settings) ?? chips[c.type].label;
