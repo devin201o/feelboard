@@ -4,7 +4,7 @@ import { mountStage } from './stage';
 import { mountTray } from './tray';
 import { mountInspector } from './inspector';
 import { presetNames, presetScene } from './presets';
-import { findObj, parseScene, removeChip, removeObject, select, setScene, state, toJSON } from './scene';
+import { findObj, onChange, parseScene, removeChip, removeObject, select, setScene, state, toJSON } from './scene';
 
 const $ = (id: string) => document.getElementById(id)!;
 
@@ -20,9 +20,12 @@ const msg = (text: string, err = false) => {
 };
 
 const preset = $('preset') as HTMLSelectElement;
-preset.append(...presetNames.map((n) => new Option(`preset: ${n}`, n)));
-preset.onchange = () => setScene(presetScene(preset.value));
-setScene(presetScene(preset.value));
+const empty = () => setScene({ version: 1, objects: [] });
+preset.append(new Option('preset: none', ''), ...presetNames.map((n) => new Option(`preset: ${n}`, n)));
+preset.onchange = () => (preset.value ? setScene(presetScene(preset.value)) : empty());
+$('clear').onclick = () => { preset.value = ''; empty(); };
+onChange(() => ($('empty').hidden = state.scene.objects.length > 0));
+empty();
 
 $('copy').onclick = async () => {
   try { await navigator.clipboard.writeText(toJSON()); msg('copied'); }

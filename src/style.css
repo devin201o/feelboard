@@ -147,6 +147,15 @@ h2 {
   background-position: 8px 8px;
 }
 .layer { position: absolute; inset: 0; }
+.empty-stage {
+  position: absolute;
+  inset: 50% 0 auto;
+  margin: 0;
+  text-align: center;
+  color: var(--ink-3);
+  font-size: var(--fs-s);
+  pointer-events: none;
+}
 .obj {
   position: absolute;
   left: 0; top: 0;

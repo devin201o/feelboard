@@ -14,7 +14,7 @@ npm run build   # type-check + production build
 - Drag chips onto an object. Dropped chips go into their slot in the sentence automatically. A chip dropped into a filled slot (a second drive, for example) replaces the old one.
 - Plain pointer = interact. **Shift-click** = select, **shift-drag** = move. Esc deselects. Backspace deletes the selected chip, or the selected object if no chip is selected.
 - In the inspector, click a chip to edit it. Drag it out of the inspector to delete it.
-- The preset menu loads examples. **Copy json** / **paste json** share a whole scene.
+- The board starts empty. The preset menu loads examples; **clear board** empties the stage. **Copy json** / **paste json** share a whole scene.
 
 The editor is always live: there is no edit/play toggle. The point of the tool is to change something and feel the change at once, so a mode switch would put a step between the two. Editing gestures use shift, so they never collide with the interaction under test.
 
