@@ -5,7 +5,7 @@ import { dispatch, engine, hitTest, start, type Frame } from './engine';
 import { chipsOf, emit, onChange, select, state } from './scene';
 
 const SETTLE = 'cubic-bezier(0.2, 0.8, 0.2, 1)';
-const ghostRelease = new Set(['hold', 'pull', 'map']);
+export const ghostRelease = new Set(['hold', 'pull', 'map']);
 
 interface View { el: HTMLElement; rig: HTMLElement; readout: HTMLElement; rows: HTMLElement; last: string }
 const views = new Map<string, View>();

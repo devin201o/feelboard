@@ -4,7 +4,7 @@ import { chipText, chips } from './chips';
 import { startDrag } from './drag';
 import { slider } from './knob';
 import { emit, findObj, newBehaviour, onChange, removeChip, removeObject, select, state } from './scene';
-import { h } from './stage';
+import { ghostRelease, h } from './stage';
 
 let root: HTMLElement;
 let sentences: HTMLElement;
@@ -44,17 +44,21 @@ function renderSentences() {
   if (!obj || !sentences) return;
   sentences.replaceChildren(...obj.behaviours.map((b, i) => {
     const s = h('div', 'sentence');
-    const word = (t: string) => s.append(h('span', 'word', t));
-    const put = (c: ChipInstance | undefined, ghost: string) => s.append(c ? chipEl(obj, c) : h('span', 'tag ghost', ghost));
-    if (obj.behaviours.length > 1) word(`${i + 1}.`);
-    word('on'); put(b.trigger, 'trigger');
-    put(b.drive, 'drive');
-    word('→');
-    if (!b.effects.length) put(undefined, 'effect');
-    b.effects.forEach((c, j) => { if (j) word('+'); put(c, ''); });
-    if (b.release) { word('then'); put(b.release, ''); }
-    if (b.feel) { word('feel'); put(b.feel, ''); }
-    if (b.rules.length) { word('rules'); b.rules.forEach((c) => put(c, '')); }
+    if (obj.behaviours.length > 1) s.append(h('h2', 'bhead', `behaviour ${i + 1}`));
+    // One slot per line; the dashed left edge of the chip column wires them together.
+    const line = (word: string, c?: ChipInstance, ghost = word) => {
+      s.append(h('span', 'word', word));
+      const cell = h('div', 'cell');
+      cell.append(c ? chipEl(obj, c) : h('span', 'tag ghost', ghost));
+      s.append(cell);
+    };
+    line('on', b.trigger, 'trigger');
+    line('drive', b.drive);
+    if (!b.effects.length) line('do', undefined, 'effect');
+    b.effects.forEach((c, j) => line(j ? '' : 'do', c));
+    if (b.release || (b.drive && ghostRelease.has(b.drive.type))) line('then', b.release, 'release');
+    if (b.feel) line('feel', b.feel);
+    b.rules.forEach((c, j) => line(j ? '' : 'rules', c));
     return s;
   }));
 }

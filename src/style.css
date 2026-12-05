@@ -213,14 +213,19 @@ h2 {
   .head h2 { margin: 0; }
 }
 .sentence {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  margin: 10px 0 14px;
-  .chip { height: 26px; padding: 0 8px; }
-  .word { color: var(--ink-3); font-size: var(--fs-s); }
+  display: grid;
+  grid-template-columns: 48px 1fr;
+  margin: 12px 0 14px;
+  .bhead { grid-column: 1 / -1; margin-bottom: 6px; }
+  .word { align-self: center; color: var(--ink-3); font-size: var(--fs-s); }
+  .cell {
+    display: flex;
+    padding: 2px 0 2px 10px;
+    border-left: var(--hair) dashed var(--ink-4);
+  }
+  .chip, .tag { height: 26px; padding: 0 8px; }
 }
+.sentence + .sentence { padding-top: 12px; border-top: var(--hair) solid var(--ink-5); }
 .settings { display: grid; gap: 4px; }
 .setting {
   display: grid;
