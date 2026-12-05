@@ -21,6 +21,11 @@ const presets: Record<string, (x: number, y: number) => Obj> = {
   'flick card': (x, y) => o(x, y, 100, 140, b(c('drag'), c('pull', { axis: 'x', distance: 300 }), [c('move', { dx: 300, dy: 0 })], {
     release: c('fling', { friction: 4 }), feel: c('feel', { easing: 'spring', stiffness: 260, bounce: 0.25 }),
   })),
+  'gesture probe': (x, y) => o(x, y, 80, 80, b(c('press'), c('gesture', { arc: 'half', radius: 150 }),
+    [c('rotate', { degrees: 180, channel: 'slice' }), c('resize', { axis: 'both', anchorX: 'center', anchorY: 'center', amount: 60 }), c('color', { channel: 'angle', target: 'fill' })], {
+      release: c('snapback'), feel: c('feel', { easing: 'spring', stiffness: 320, bounce: 0.2 }),
+      rules: [c('quantize', { slices: 4 }), c('deadzone', { px: 12 })],
+    })),
   'proximity glow': (x, y) => o(x, y, 80, 80, b(c('hover', { reach: 120 }), c('map', { input: 'distance', radius: 170 }),
     [c('fade', { from: 0.25, to: 1 }), c('resize', { axis: 'both', anchorX: 'center', anchorY: 'center', amount: 40 })], {
       release: c('snapback'), feel: c('feel', { easing: 'spring', stiffness: 300, bounce: 0.2 }),
