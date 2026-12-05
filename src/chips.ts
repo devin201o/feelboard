@@ -1,0 +1,269 @@
+// The chip registry: every chip type, its category, settings schema and behaviour function.
+// Adding a chip = one entry here. The inspector builds its controls from `settings`.
+import type { Category, ChipInstance, SettingValue } from './model';
+
+export type Settings = Record<string, SettingValue>;
+export type SettingSchema =
+  | { kind: 'number'; min: number; max: number; step: number; default: number; unit?: string }
+  | { kind: 'enum'; options: string[]; default: string };
+
+export interface Pt { x: number; y: number }
+
+/** Per-behaviour runtime state, owned by the engine. Never serialised. */
+export interface Runtime {
+  p: number; // progress
+  v: number; // progress per second
+  mode: 'idle' | 'tween' | 'spring' | 'direct' | 'fling';
+  from: number; to: number; t0: number; dur: number;
+  then: number | null; // target queued after the current animation finishes
+  friction: number;
+  active: boolean; // trigger currently held
+  samples: [number, number][]; // recent (time, p) for release velocity
+  trig: Record<string, any>; // trigger scratch state
+  drv: Record<string, any>; // drive scratch state
+}
+
+/** What drives and releases can do. */
+export interface Ctx {
+  rt: Runtime;
+  s: Settings; // this chip's settings
+  pt: Pt; // pointer, stage coords
+  center: Pt; // object's resting centre
+  rule(type: string): Settings | undefined;
+  animateTo(target: number, opts?: { delay?: boolean; then?: number | null }): void;
+  set(p: number): void; // progress follows input directly
+  release(): void; // run the behaviour's release chip
+  fling(friction: number): void;
+}
+
+export interface TrigEvent { type: 'down' | 'move' | 'up' | 'cancel'; pt: Pt; hit(margin: number): boolean }
+export interface TrigApi { active: boolean; start(at?: Pt): void; end(): void }
+
+/** Accumulated visual output of all effects on one object. */
+export interface Acc { dx: number; dy: number; dw: number; dh: number; rot: number; opacity: number; stroke: number; fill: number }
+
+export interface ChipDef {
+  category: Category;
+  label: string;
+  settings: Record<string, SettingSchema>;
+  summary?(s: Settings): string; // short text on the chip, e.g. "resize x +80"
+  trigger?(ev: TrigEvent, st: Record<string, any>, s: Settings, api: TrigApi): void;
+  drive?: { start(c: Ctx): void; move?(c: Ctx): void; end?(c: Ctx): void };
+  release?(c: Ctx): void;
+  apply?(p: number, s: Settings, acc: Acc): void;
+  filter?(p: number, s: Settings): number;
+}
+
+export const num = (s: Settings, k: string) => Number(s[k]);
+const str = (s: Settings, k: string) => String(s[k]);
+const n = (def: number, min: number, max: number, step = 1, unit?: string): SettingSchema => ({ kind: 'number', min, max, step, default: def, unit });
+const e = (options: string[], def = options[0]): SettingSchema => ({ kind: 'enum', options, default: def });
+const mapInput = (c: Ctx) => {
+  const dx = c.pt.x - c.center.x, dy = c.pt.y - c.center.y;
+  c.set(str(c.s, 'input') === 'angle'
+    ? (Math.atan2(dy, dx) / (2 * Math.PI) + 1) % 1
+    : 1 - Math.min(1, Math.hypot(dx, dy) / num(c.s, 'radius')));
+};
+const dist = (a: Pt, b: Pt) => Math.hypot(a.x - b.x, a.y - b.y);
+
+export const chips: Record<string, ChipDef> = {
+  // ── triggers ─────────────────────────────────────────────
+  hover: {
+    category: 'trigger', label: 'hover',
+    settings: { reach: n(0, 0, 300, 5, 'px') },
+    summary: (s) => (num(s, 'reach') ? `hover +${num(s, 'reach')}` : 'hover'),
+    trigger(ev, _st, s, api) {
+      const inside = ev.type !== 'cancel' && ev.hit(num(s, 'reach'));
+      if (inside && !api.active) api.start();
+      else if (!inside && api.active) api.end();
+    },
+  },
+  press: {
+    category: 'trigger', label: 'press', settings: {},
+    trigger(ev, _st, _s, api) {
+      if (ev.type === 'down' && ev.hit(0)) api.start();
+      else if ((ev.type === 'up' || ev.type === 'cancel') && api.active) api.end();
+    },
+  },
+  click: {
+    category: 'trigger', label: 'click', settings: {},
+    trigger(ev, st, _s, api) {
+      if (ev.type === 'down') st.d = ev.hit(0) ? ev.pt : null;
+      else if (ev.type === 'up' && st.d && ev.hit(0) && dist(st.d, ev.pt) < 6) { api.start(); api.end(); }
+      if (ev.type === 'up' || ev.type === 'cancel') st.d = null;
+    },
+  },
+  longpress: {
+    category: 'trigger', label: 'long press',
+    settings: { duration: n(500, 150, 2000, 50, 'ms') },
+    summary: (s) => `long press ${num(s, 'duration')}ms`,
+    trigger(ev, st, s, api) {
+      const clear = () => { clearTimeout(st.t); st.t = 0; };
+      if (ev.type === 'down' && ev.hit(0)) {
+        st.p = ev.pt;
+        st.t = setTimeout(() => { st.t = 0; api.start(st.p); }, num(s, 'duration'));
+      } else if (ev.type === 'move' && st.t && dist(st.p, ev.pt) > 8) clear();
+      else if (ev.type === 'up' || ev.type === 'cancel') { clear(); if (api.active) api.end(); }
+    },
+  },
+  drag: {
+    category: 'trigger', label: 'drag', settings: {},
+    trigger(ev, st, _s, api) {
+      if (ev.type === 'down') st.d = ev.hit(0) ? ev.pt : null;
+      else if (ev.type === 'move' && st.d && !api.active && dist(st.d, ev.pt) > 3) api.start(st.d);
+      else if (ev.type === 'up' || ev.type === 'cancel') { st.d = null; if (api.active) api.end(); }
+    },
+  },
+  // FUTURE: triggers 'event' (another object's start/end — child items listening to a parent menu),
+  //   'key', 'scroll', 'timer'. Same trigger() signature; cross-object events need the engine to broadcast.
+
+  // ── drives: each one only produces progress 0..1 ─────────
+  play: {
+    category: 'drive', label: 'play',
+    settings: { end: e(['return', 'stay']) },
+    summary: (s) => (str(s, 'end') === 'return' ? 'play ↺' : 'play'),
+    drive: {
+      start(c) { c.rt.p = 0; c.animateTo(1, { delay: true, then: str(c.s, 'end') === 'return' ? 0 : null }); },
+    },
+  },
+  hold: {
+    category: 'drive', label: 'hold', settings: {},
+    drive: { start(c) { c.animateTo(1, { delay: true }); }, end(c) { c.release(); } },
+  },
+  pull: {
+    category: 'drive', label: 'pull',
+    settings: { axis: e(['x', '-x', 'y', '-y']), distance: n(200, 20, 600, 5, 'px') },
+    summary: (s) => `pull ${str(s, 'axis')}`,
+    drive: {
+      start(c) { c.rt.drv.o = c.pt; c.rt.drv.p0 = c.rt.p; c.rt.drv.locked = !c.rule('axislock'); c.set(c.rt.p); },
+      move(c) {
+        const d = c.rt.drv, ax = str(c.s, 'axis');
+        const dx = c.pt.x - d.o.x, dy = c.pt.y - d.o.y;
+        const lock = c.rule('axislock');
+        if (lock && !d.locked) {
+          if (Math.hypot(dx, dy) < num(lock, 'slop')) return;
+          // Commit to the dominant axis; if it is not ours, ignore this gesture.
+          d.locked = (Math.abs(dx) > Math.abs(dy)) === ax.endsWith('x') ? 1 : -1;
+        }
+        if (d.locked === -1) return;
+        const delta = ax === 'x' ? dx : ax === '-x' ? -dx : ax === 'y' ? dy : -dy;
+        c.set(d.p0 + delta / num(c.s, 'distance'));
+      },
+      end(c) { c.release(); },
+    },
+  },
+  map: {
+    category: 'drive', label: 'map',
+    settings: { input: e(['distance', 'angle']), radius: n(150, 20, 600, 5, 'px') },
+    summary: (s) => `map ${str(s, 'input')}`,
+    drive: { start: mapInput, move: mapInput,
+      end(c) { c.release(); },
+    },
+  },
+  step: {
+    category: 'drive', label: 'step',
+    settings: { steps: n(2, 2, 8) },
+    summary: (s) => `step ${num(s, 'steps')}`,
+    drive: {
+      start(c) {
+        const k = num(c.s, 'steps');
+        c.rt.drv.i = ((c.rt.drv.i ?? 0) + 1) % k;
+        c.animateTo(c.rt.drv.i / (k - 1), { delay: true });
+      },
+    },
+  },
+
+  // ── effects: read progress, write to the accumulator ─────
+  resize: {
+    category: 'effect', label: 'resize',
+    settings: {
+      axis: e(['x', 'y', 'both']),
+      anchorX: e(['left', 'center', 'right']),
+      anchorY: e(['top', 'center', 'bottom']),
+      amount: n(80, -200, 400, 5, 'px'),
+    },
+    summary: (s) => `resize ${str(s, 'axis')} ${num(s, 'amount') >= 0 ? '+' : ''}${num(s, 'amount')}`,
+    apply(p, s, acc) {
+      const a = num(s, 'amount') * p, ax = str(s, 'axis');
+      const k = (anchor: string) => (anchor === 'center' ? 0.5 : anchor === 'right' || anchor === 'bottom' ? 1 : 0);
+      if (ax !== 'y') { acc.dw += a; acc.dx -= a * k(str(s, 'anchorX')); }
+      if (ax !== 'x') { acc.dh += a; acc.dy -= a * k(str(s, 'anchorY')); }
+    },
+  },
+  move: {
+    category: 'effect', label: 'move',
+    settings: { dx: n(100, -600, 600, 5, 'px'), dy: n(0, -600, 600, 5, 'px') },
+    summary: (s) => `move ${num(s, 'dx')},${num(s, 'dy')}`,
+    apply(p, s, acc) { acc.dx += num(s, 'dx') * p; acc.dy += num(s, 'dy') * p; },
+  },
+  rotate: {
+    category: 'effect', label: 'rotate',
+    settings: { degrees: n(45, -360, 360, 5, '°') },
+    summary: (s) => `rotate ${num(s, 'degrees')}°`,
+    apply(p, s, acc) { acc.rot += num(s, 'degrees') * p; },
+  },
+  fade: {
+    category: 'effect', label: 'fade',
+    settings: { from: n(1, 0, 1, 0.05), to: n(0.2, 0, 1, 0.05) },
+    summary: (s) => `fade ${num(s, 'from')}→${num(s, 'to')}`,
+    apply(p, s, acc) { acc.opacity *= num(s, 'from') + (num(s, 'to') - num(s, 'from')) * p; },
+  },
+  color: {
+    category: 'effect', label: 'color',
+    settings: { target: e(['both', 'outline', 'fill']) },
+    apply(p, s, acc) {
+      const t = str(s, 'target');
+      if (t !== 'fill') acc.stroke = Math.max(acc.stroke, p);
+      if (t !== 'outline') acc.fill = Math.max(acc.fill, p);
+    },
+  },
+
+  // ── releases: what happens when the trigger ends ─────────
+  snapback: { category: 'release', label: 'snap back', settings: {}, release(c) { c.animateTo(0); } },
+  stay: { category: 'release', label: 'stay', settings: {}, release(c) { c.rt.mode = 'idle'; c.rt.v = 0; } },
+  nearest: {
+    category: 'release', label: 'snap to nearest',
+    settings: { threshold: n(0.5, 0.05, 0.95, 0.05) },
+    summary: (s) => `nearest @${num(s, 'threshold')}`,
+    release(c) { c.animateTo(c.rt.p >= num(c.s, 'threshold') ? 1 : 0); },
+  },
+  fling: {
+    category: 'release', label: 'fling',
+    settings: { friction: n(4, 0.5, 20, 0.5) },
+    release(c) { c.fling(num(c.s, 'friction')); },
+  },
+
+  // ── feel ─────────────────────────────────────────────────
+  feel: {
+    category: 'feel', label: 'feel',
+    settings: {
+      duration: n(300, 50, 2000, 10, 'ms'),
+      easing: e(['settle', 'linear', 'ease-out', 'spring']),
+      stiffness: n(300, 20, 1000, 10),
+      bounce: n(0.2, 0, 0.9, 0.05),
+      delay: n(0, 0, 1000, 10, 'ms'),
+    },
+    summary: (s) => (str(s, 'easing') === 'spring' ? `spring ${num(s, 'stiffness')}` : `${str(s, 'easing')} ${num(s, 'duration')}ms`),
+  },
+
+  // ── rules ────────────────────────────────────────────────
+  clamp: {
+    category: 'rule', label: 'clamp',
+    settings: { min: n(0, -1, 1, 0.05), max: n(1, 0, 2, 0.05) },
+    summary: (s) => `clamp ${num(s, 'min')}–${num(s, 'max')}`,
+    filter: (p, s) => Math.min(num(s, 'max'), Math.max(num(s, 'min'), p)),
+  },
+  axislock: {
+    category: 'rule', label: 'axis lock',
+    settings: { slop: n(6, 2, 30, 1, 'px') }, // read by the pull drive
+  },
+  // FUTURE: condition chips (category 'rule' or a new 'condition'), e.g. angle range {from, to}
+  //   checked against the gesture before trigger start; would add a `gate?(ev, s)` hook.
+};
+
+export const categories: Category[] = ['trigger', 'drive', 'effect', 'release', 'feel', 'rule'];
+
+export const defaultsOf = (type: string): Settings =>
+  Object.fromEntries(Object.entries(chips[type].settings).map(([k, sch]) => [k, sch.default]));
+
+export const chipText = (c: ChipInstance) => chips[c.type].summary?.(c.settings) ?? chips[c.type].label;

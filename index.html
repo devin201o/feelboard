@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>interaction playground</title>
+  </head>
+  <body>
+    <header>
+      <h1>interaction playground</h1>
+      <select class="btn" id="preset" aria-label="load preset"></select>
+      <button class="btn" id="copy">copy json</button>
+      <button class="btn" id="paste">paste json</button>
+      <span class="msg" id="msg" role="status"></span>
+      <span class="hint">shift-click select · shift-drag move · drag chip out of inspector to delete</span>
+    </header>
+    <aside id="tray"></aside>
+    <main id="stage"></main>
+    <aside id="inspector"></aside>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
