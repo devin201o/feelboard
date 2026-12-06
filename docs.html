@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>feelboard docs</title>
+  </head>
+  <body class="docs">
+    <header>
+      <h1>feelboard docs</h1>
+      <nav id="toc"></nav>
+      <a class="btn" href="/">← board</a>
+    </header>
+    <main id="docs">
+      <section class="model">
+        <p>Every behaviour is one sentence. A trigger starts it, a drive turns it into <b>progress</b> (0 to 1), and effects read progress to move pixels. Each demo below runs the real engine. Hover, press or drag a demo square to try it yourself.</p>
+<pre> pointer ─▶ TRIGGER ─start/end─▶ DRIVE ─▶ progress 0..1 ─▶ EFFECT(s) ─▶ pixels
+                                   ▲  │
+                  FEEL (timing) ───┘  └─ trigger ends ─▶ RELEASE
+                  RULES filter progress</pre>
+      </section>
+    </main>
+    <script type="module" src="/src/docs.ts"></script>
+  </body>
+</html>

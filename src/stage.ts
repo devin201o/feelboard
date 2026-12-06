@@ -1,7 +1,7 @@
 // Stage: draws objects, their chip rigs (wires + readout), and routes pointer input to the engine.
 import type { Obj } from './model';
-import { chipText, type Pt } from './chips';
-import { dispatch, engine, hitTest, start, type Frame } from './engine';
+import { chipText, type Acc, type Pt } from './chips';
+import { engine, type Frame } from './engine';
 import { chipsOf, emit, onChange, select, state } from './scene';
 
 const SETTLE = 'cubic-bezier(0.2, 0.8, 0.2, 1)';
@@ -22,7 +22,7 @@ export const stageContains = (cx: number, cy: number) => {
   const r = stage.getBoundingClientRect();
   return cx >= r.left && cx <= r.right && cy >= r.top && cy <= r.bottom;
 };
-export const objAt = (cx: number, cy: number) => (stageContains(cx, cy) ? hitTest(toStage(cx, cy), 10) : undefined);
+export const objAt = (cx: number, cy: number) => (stageContains(cx, cy) ? engine.hitTest(toStage(cx, cy), 10) : undefined);
 
 export function mountStage(root: HTMLElement) {
   stage = root;
@@ -31,26 +31,26 @@ export function mountStage(root: HTMLElement) {
   stage.append(layer);
   onChange(sync);
   sync();
-  start(paint);
+  engine.start(paint);
 
   const pt = (e: PointerEvent) => toStage(e.clientX, e.clientY);
   stage.addEventListener('pointerdown', (e) => {
     if ((e.target as HTMLElement).closest('.tag')) return;
     if (e.shiftKey) return editPointer(e);
     stage.setPointerCapture(e.pointerId); // keep pull/drag alive outside the window
-    dispatch('down', pt(e));
+    engine.dispatch('down', pt(e));
   });
-  window.addEventListener('pointermove', (e) => dispatch('move', pt(e)));
-  window.addEventListener('pointerup', (e) => dispatch('up', pt(e)));
-  window.addEventListener('pointercancel', (e) => dispatch('cancel', pt(e)));
-  window.addEventListener('blur', () => dispatch('cancel', { x: -1e6, y: -1e6 }));
-  document.documentElement.addEventListener('pointerleave', (e) => { if (!e.buttons) dispatch('cancel', pt(e)); });
+  window.addEventListener('pointermove', (e) => engine.dispatch('move', pt(e)));
+  window.addEventListener('pointerup', (e) => engine.dispatch('up', pt(e)));
+  window.addEventListener('pointercancel', (e) => engine.dispatch('cancel', pt(e)));
+  window.addEventListener('blur', () => engine.dispatch('cancel', { x: -1e6, y: -1e6 }));
+  document.documentElement.addEventListener('pointerleave', (e) => { if (!e.buttons) engine.dispatch('cancel', pt(e)); });
 }
 
 /** Shift-click selects; shift-drag moves the object. */
 function editPointer(e: PointerEvent) {
   const p0 = toStage(e.clientX, e.clientY);
-  const obj = hitTest(p0);
+  const obj = engine.hitTest(p0);
   select(obj?.id ?? null);
   if (!obj) return;
   const o0 = { x: obj.x, y: obj.y };
@@ -142,24 +142,31 @@ function tagFor(obj: Obj, chipId: string, text: string) {
 function paint(obj: Obj, f: Frame) {
   const v = views.get(obj.id);
   if (!v) return;
-  const a = f.acc;
-  const x = obj.x + a.dx, y = obj.y + a.dy, w = Math.max(2, obj.w + a.dw), hh = Math.max(2, obj.h + a.dh);
-  const key = [x, y, w, hh, a.rot, a.opacity, a.stroke, a.fill].map((n) => n.toFixed(2)).join();
+  const key = paintBox(v.el, obj, f.acc, v.last);
   if (key !== v.last) {
     v.last = key;
-    const s = v.el.style;
-    s.transform = `translate(${x}px, ${y}px) rotate(${a.rot}deg)`;
-    s.width = `${w}px`;
-    s.height = `${hh}px`;
-    s.opacity = String(Math.max(0, Math.min(1, a.opacity)));
-    s.borderColor = a.stroke ? `color-mix(in srgb, var(--hot) ${a.stroke * 100}%, var(--ink))` : '';
-    s.backgroundColor = a.fill ? `rgb(255 90 31 / ${0.38 * a.fill})` : '';
-    v.rig.style.transform = `translate(${x}px, ${y + hh + 8}px)`;
+    const a = f.acc;
+    v.rig.style.transform = `translate(${obj.x + a.dx}px, ${obj.y + a.dy + Math.max(2, obj.h + a.dh) + 8}px)`;
   }
   const txt = f.progress == null ? '' : `progress ${f.progress.toFixed(2)}`;
   if (v.readout.textContent !== txt) v.readout.textContent = txt;
   v.readout.classList.toggle('live', f.active.size > 0);
   for (const row of v.rows.children as HTMLCollectionOf<HTMLElement>) row.classList.toggle('live', f.active.has(row.dataset.b!));
+}
+
+/** Writes an object's visual state to its element. Skips the DOM write if `last` (returned key) is unchanged. */
+export function paintBox(el: HTMLElement, obj: Obj, a: Acc, last = '') {
+  const x = obj.x + a.dx, y = obj.y + a.dy, w = Math.max(2, obj.w + a.dw), hh = Math.max(2, obj.h + a.dh);
+  const key = [x, y, w, hh, a.rot, a.opacity, a.stroke, a.fill].map((n) => n.toFixed(2)).join();
+  if (key === last) return key;
+  const s = el.style;
+  s.transform = `translate(${x}px, ${y}px) rotate(${a.rot}deg)`;
+  s.width = `${w}px`;
+  s.height = `${hh}px`;
+  s.opacity = String(Math.max(0, Math.min(1, a.opacity)));
+  s.borderColor = a.stroke ? `color-mix(in srgb, var(--hot) ${a.stroke * 100}%, var(--ink))` : '';
+  s.backgroundColor = a.fill ? `rgb(255 90 31 / ${0.38 * a.fill})` : '';
+  return key;
 }
 
 /** Outline pulse in --hot when a chip lands on an object. */

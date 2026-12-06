@@ -1,0 +1,14 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "bounce-easing",
+        "value": "spring",
+        "createdAt": "2026-12-06T00:51:06.544Z",
+        "reason": "Claude triage: feelboard's feel chip offers a spring easing with a bounce setting as a product feature; the docs demo shows that setting on purpose"
+      }
+    ]
+  }
+}

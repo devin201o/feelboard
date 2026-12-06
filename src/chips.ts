@@ -13,10 +13,9 @@ export interface Pt { x: number; y: number }
 export interface Runtime {
   p: number; // progress
   v: number; // progress per second
-  mode: 'idle' | 'tween' | 'spring' | 'direct' | 'fling';
+  mode: 'idle' | 'tween' | 'spring' | 'direct';
   from: number; to: number; t0: number; dur: number;
   then: number | null; // target queued after the current animation finishes
-  friction: number;
   active: boolean; // trigger currently held
   samples: [number, number][]; // recent (time, p) for release velocity
   trig: Record<string, any>; // trigger scratch state

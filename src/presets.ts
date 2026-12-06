@@ -3,10 +3,10 @@ import type { Behaviour, ChipInstance, Obj, Scene } from './model';
 import { defaultsOf, type Settings } from './chips';
 import { uid } from './scene';
 
-const c = (type: string, s: Settings = {}): ChipInstance => ({ id: uid(), type, settings: { ...defaultsOf(type), ...s } });
-const b = (trigger: ChipInstance, drive: ChipInstance, effects: ChipInstance[], rest: Partial<Behaviour> = {}): Behaviour =>
+export const c = (type: string, s: Settings = {}): ChipInstance => ({ id: uid(), type, settings: { ...defaultsOf(type), ...s } });
+export const b = (trigger: ChipInstance, drive: ChipInstance, effects: ChipInstance[], rest: Partial<Behaviour> = {}): Behaviour =>
   ({ id: uid(), trigger, drive, effects, rules: [], ...rest });
-const o = (x: number, y: number, w: number, h: number, beh: Behaviour): Obj => ({ id: uid(), kind: 'square', x, y, w, h, behaviours: [beh] });
+export const o = (x: number, y: number, w: number, h: number, beh: Behaviour): Obj => ({ id: uid(), kind: 'square', x, y, w, h, behaviours: [beh] });
 
 const presets: Record<string, (x: number, y: number) => Obj> = {
   'hover grow right': (x, y) => o(x, y, 80, 80, b(c('hover'), c('hold'), [c('resize', { axis: 'x', anchorX: 'left', amount: 80 })], {
